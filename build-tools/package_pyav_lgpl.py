@@ -40,6 +40,8 @@ def prepare():
         "changes": "FFmpeg rebuilt from unmodified pinned sources with GPL/nonfree/version3 and external-library autodetection disabled. PyAV functional sources unmodified. License and source references added; DLL dependencies repaired with delvewheel.",
     }
     (licenses / "SOURCE-REFERENCES.json").write_text(json.dumps(references, indent=2) + "\n", encoding="utf-8")
+    (ROOT / "prepared-wheel").mkdir(exist_ok=True)
+    (ROOT / "artifacts").mkdir(exist_ok=True)
     run(sys.executable, "-m", "wheel", "pack", str(package), "--dest-dir", str(ROOT / "prepared-wheel"))
 
 
