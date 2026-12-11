@@ -1,0 +1,94 @@
+name: Build recording FFmpeg for Windows
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: FFmpeg/FFmpeg
+          ref: e0723b7e4e22492275d476fcd30d759e1198bc5b
+          path: third-party/recording-ffmpeg
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: mirror/x264
+          ref: baee400fa9ced6f5481a728138fed6e867b0ff7f
+          path: third-party/x264
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: lu-zero/mfx_dispatch
+          ref: f6aac4576826ed821c81231fdfb0d24047158e7d
+          path: third-party/mfx
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: videolan/dav1d
+          ref: 99172b11470776177939c3d2bc366fe8d904eab7
+          path: third-party/dav1d
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12.6'
+      - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c
+        with:
+          msystem: MINGW64
+          update: false
+          install: >-
+            git make nasm diffutils autoconf automake libtool
+            mingw-w64-x86_64-gcc mingw-w64-x86_64-pkgconf
+            mingw-w64-x86_64-meson mingw-w64-x86_64-ninja mingw-w64-x86_64-zlib
+      - name: Build pinned codec dependencies and recording executable
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          task_root="$(cygpath -u "$GITHUB_WORKSPACE")"
+          export PKG_CONFIG_PATH="$task_root/recording-deps/lib/pkgconfig:/mingw64/lib/pkgconfig"
+          cd "$task_root/third-party/x264"
+          ./configure --prefix="$task_root/recording-deps" --enable-static --disable-cli --disable-opencl
+          make -j4
+          make install
+          cd "$task_root/third-party/mfx"
+          autoreconf -fi
+          ./configure --prefix="$task_root/recording-deps" --host=x86_64-w64-mingw32 --disable-shared --enable-static
+          make -j4
+          make install
+          cd "$task_root/third-party/dav1d"
+          meson setup build --prefix="$task_root/recording-deps" --libdir=lib --buildtype=release \
+            --default-library=static -Denable_tools=false -Denable_tests=false
+          meson compile -C build -j4
+          meson install -C build
+          cd "$task_root/third-party/recording-ffmpeg"
+          ./configure --prefix="$task_root/recording-build" --target-os=mingw32 --arch=x86_64 \
+            --enable-gpl --enable-version3 --enable-static --disable-shared --disable-debug \
+            --disable-doc --disable-ffplay --disable-ffprobe --disable-autodetect \
+            --enable-libx264 --enable-libmfx --enable-libdav1d --enable-zlib --enable-schannel \
+            --pkg-config-flags=--static --extra-cflags="-I$task_root/recording-deps/include" \
+            --extra-ldflags="-L$task_root/recording-deps/lib -static" --extra-libs="-lstdc++" --stdc=c17
+          make -j4
+          make install
+          mkdir -p "$task_root/recording-build/licenses/toolchain"
+          for notice in /mingw64/share/licenses/{gcc-libs,crt,headers,winpthreads,zlib}; do
+            if test -d "$notice"; then cp -r "$notice" "$task_root/recording-build/licenses/toolchain/"; fi
+          done
+          pacman -Q > "$task_root/recording-build/TOOLCHAIN-PACKAGES.txt"
+          objdump -p "$task_root/recording-build/bin/ffmpeg.exe" > "$task_root/recording-build/PE-IMPORTS.txt"
+      - name: Verify and collect source materials
+        shell: pwsh
+        run: |
+          python build-tools/package_recording_ffmpeg.py
+          if ($LASTEXITCODE -ne 0) { throw 'Recording FFmpeg validation failed' }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: recording-ffmpeg-win64
+          path: recording-artifacts/
+          if-no-files-found: error
+          retention-days: 14
