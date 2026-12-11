@@ -32,7 +32,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: videolan/dav1d
-          ref: 99172b11470776177939c3d2bc366fe8d904eab7
+          ref: 6c7bee685677fd997a431302be4fea8ea4017606
           path: third-party/dav1d
           persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
@@ -50,7 +50,7 @@ jobs:
         id: recording-cache
         with:
           path: recording-deps
-          key: recording-mingw-baee400-f6aac457-99172b11-v1
+          key: recording-mingw-baee400-f6aac457-6c7bee68-v1
       - name: Build pinned codec dependencies
         if: steps.recording-cache.outputs.cache-hit != 'true'
         shell: msys2 {0}
@@ -76,7 +76,7 @@ jobs:
         if: steps.recording-cache.outputs.cache-hit != 'true'
         with:
           path: recording-deps
-          key: recording-mingw-baee400-f6aac457-99172b11-v1
+          key: recording-mingw-baee400-f6aac457-6c7bee68-v1
       - name: Build recording executable
         shell: msys2 {0}
         run: |
