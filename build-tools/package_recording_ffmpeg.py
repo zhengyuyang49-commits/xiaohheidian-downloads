@@ -13,7 +13,7 @@ SOURCES = {
     "recording-ffmpeg": "e0723b7e4e22492275d476fcd30d759e1198bc5b",
     "x264": "baee400fa9ced6f5481a728138fed6e867b0ff7f",
     "mfx": "f6aac4576826ed821c81231fdfb0d24047158e7d",
-    "dav1d": "99172b11470776177939c3d2bc366fe8d904eab7",
+    "dav1d": "6c7bee685677fd997a431302be4fea8ea4017606",
 }
 
 
