@@ -1,0 +1,84 @@
+name: Build PyAV LGPL for Windows
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: FFmpeg/FFmpeg
+          ref: db69d06eeeab4f46da15030a80d539efb4503ca8
+          path: third-party/ffmpeg
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: PyAV-Org/PyAV
+          ref: bc0ca08670b2672fc7a7fc8c1c73f2803f5ff6ec
+          path: third-party/pyav
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12.6'
+          architecture: x64
+      - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756
+        with:
+          arch: x64
+      - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c
+        with:
+          msystem: MSYS
+          path-type: inherit
+          update: false
+          install: make diffutils pkgconf nasm
+      - name: Build shared FFmpeg without GPL or external codec libraries
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          export PATH="$(dirname "$(command -v cl.exe)"):$PATH"
+          cd "$(cygpath -u "$GITHUB_WORKSPACE")/third-party/ffmpeg"
+          ./configure --prefix="$(cygpath -u "$GITHUB_WORKSPACE")/ffmpeg-lgpl" \
+            --toolchain=msvc --arch=x86_64 --target-os=win64 \
+            --enable-shared --disable-static --disable-programs --disable-doc \
+            --disable-debug --disable-autodetect --disable-gpl --disable-nonfree \
+            --disable-version3
+          make -j4
+          make install
+      - name: Build and repair PyAV wheel
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python -m pip install setuptools==75.8.2 wheel==0.45.1 Cython==3.0.12 delvewheel==1.9.0
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to install build tools' }
+          Push-Location third-party/pyav
+          python setup.py "--ffmpeg-dir=$env:GITHUB_WORKSPACE/ffmpeg-lgpl" bdist_wheel
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to build PyAV' }
+          Pop-Location
+          python build-tools/package_pyav_lgpl.py prepare
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to add source and license references' }
+          $wheelPath = (Get-ChildItem prepared-wheel/*.whl).FullName
+          python -m delvewheel repair --add-path "$env:GITHUB_WORKSPACE/ffmpeg-lgpl/bin" -w artifacts $wheelPath
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to repair wheel dependencies' }
+      - name: Verify wheel and collect corresponding sources
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $wheelPath = (Get-ChildItem artifacts/*.whl).FullName
+          python -m pip install --no-deps $wheelPath
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to install rebuilt wheel' }
+          python build-tools/package_pyav_lgpl.py verify
+          if ($LASTEXITCODE -ne 0) { throw 'Rebuilt wheel verification failed' }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: pyav-lgpl-cp312-win_amd64
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 14
