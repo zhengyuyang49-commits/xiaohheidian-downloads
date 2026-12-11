@@ -39,7 +39,13 @@ jobs:
           path-type: inherit
           update: false
           install: make diffutils pkgconf nasm
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        id: ffmpeg-cache
+        with:
+          path: ffmpeg-lgpl
+          key: ffmpeg-msvc-db69d06eeeab4f46da15030a80d539efb4503ca8-lgpl-asm-v1
       - name: Build shared FFmpeg without GPL or external codec libraries
+        if: steps.ffmpeg-cache.outputs.cache-hit != 'true'
         shell: msys2 {0}
         run: |
           set -euo pipefail
@@ -52,10 +58,20 @@ jobs:
             --disable-version3
           make -j4
           make install
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+        if: steps.ffmpeg-cache.outputs.cache-hit != 'true'
+        with:
+          path: ffmpeg-lgpl
+          key: ffmpeg-msvc-db69d06eeeab4f46da15030a80d539efb4503ca8-lgpl-asm-v1
       - name: Build and repair PyAV wheel
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
+          # FFmpeg installs MSVC import libraries beside its DLLs, while PyAV searches lib/.
+          Copy-Item ffmpeg-lgpl/bin/*.lib ffmpeg-lgpl/lib/
+          foreach ($library in @('avformat','avcodec','avdevice','avutil','avfilter','swscale','swresample')) {
+            if (-not (Test-Path "ffmpeg-lgpl/lib/$library.lib")) { throw "Missing import library: $library" }
+          }
           python -m pip install setuptools==75.8.2 wheel==0.45.1 Cython==3.0.12 delvewheel==1.9.0
           if ($LASTEXITCODE -ne 0) { throw 'Failed to install build tools' }
           Push-Location third-party/pyav
