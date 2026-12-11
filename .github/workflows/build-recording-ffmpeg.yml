@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: FFmpeg/FFmpeg
-          ref: e0723b7e4e22492275d476fcd30d759e1198bc5b
+          ref: 9192bfdba576103c4e248da58c23be15bfa6ce2e
           path: third-party/recording-ffmpeg
           persist-credentials: false
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
