@@ -10,7 +10,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES = {
-    "recording-ffmpeg": "e0723b7e4e22492275d476fcd30d759e1198bc5b",
+    "recording-ffmpeg": "9192bfdba576103c4e248da58c23be15bfa6ce2e",
     "x264": "baee400fa9ced6f5481a728138fed6e867b0ff7f",
     "mfx": "f6aac4576826ed821c81231fdfb0d24047158e7d",
     "dav1d": "6c7bee685677fd997a431302be4fea8ea4017606",
